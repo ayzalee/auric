@@ -1,0 +1,39 @@
+# Auric — Compose for local development.
+#
+# One service (the app) plus a named volume for ./data, which holds
+# both SQLite files (auric.db and whatsmeow.db). Pairing state lives
+# in that volume: deleting it unpairs the device.
+#
+# Postgres is commented out on purpose: the app uses SQLite in Phase 1
+# and Postgres is a future dialect switch (see internal/infrastructure/
+# database Store.dialect). Do not enable it yet — nothing reads it.
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      AURIC_HTTP_ADDR: ":8080"
+      AURIC_DATA_DIR: /data
+      AURIC_DB_PATH: /data/auric.db
+      AURIC_WHATSAPP_DB_PATH: /data/whatsmeow.db
+      AURIC_LOG_LEVEL: info
+      # AURIC_AUTH_TOKEN: "" # set a token to require Bearer auth on /api/v1/* and /ws
+    volumes:
+      - auric-data:/data
+    restart: unless-stopped
+
+  # Future production database (Phase 3+). Not used in Phase 1.
+  # postgres:
+  #   image: postgres:17
+  #   environment:
+  #     POSTGRES_USER: auric
+  #     POSTGRES_PASSWORD: auric
+  #     POSTGRES_DB: auric
+  #   volumes:
+  #     - auric-postgres:/var/lib/postgresql/data
+
+volumes:
+  auric-data:
+  # auric-postgres:
