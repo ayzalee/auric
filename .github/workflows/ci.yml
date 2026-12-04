@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+
+      # Tests must run in a clean environment: leaked AURIC_* variables
+      # can change config defaults under test (config tests use
+      # t.Setenv). env -i keeps only PATH/HOME so no AURIC_* leaks in.
+      - name: Build
+        run: env -i PATH="$PATH" HOME="$HOME" go build ./...
+
+      - name: Vet
+        run: env -i PATH="$PATH" HOME="$HOME" go vet ./...
+
+      - name: gofmt check
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "gofmt found unformatted files:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: Test
+        run: env -i PATH="$PATH" HOME="$HOME" go test ./...
+
+      - name: Test with race detector
+        run: env -i PATH="$PATH" HOME="$HOME" go test -race ./...
