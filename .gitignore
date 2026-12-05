@@ -14,7 +14,10 @@
 
 # Local state: databases hold message history and the WhatsApp device
 # identity (whatsmeow.db can impersonate the linked device). Never commit.
-data/
+# Anchored to the repo root: a bare `data/` would also ignore the Android
+# source package app.auric.chat.data (ChatRepository, SampleData, Room),
+# which is what left that whole package out of the GitHub push.
+/data/
 *.db
 *.db-wal
 *.db-shm

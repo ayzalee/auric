@@ -3,7 +3,6 @@ package app.auric.chat.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.auric.chat.data.ChatRepository
-import app.auric.chat.data.SampleData
 import app.auric.chat.domain.model.Chat
 import app.auric.chat.domain.model.Contact
 import app.auric.chat.domain.model.Message
@@ -61,14 +60,30 @@ class ChatDetailViewModel(private val chatId: String) : ViewModel() {
         _replyTo.value = null
         val sent = store.sendMessage(chatId, text, replyToId)
         viewModelScope.launch {
-            delay(400)
-            store.updateMessageStatus(chatId, sent.id, MessageStatus.SENT)
-            delay(700)
-            store.updateMessageStatus(chatId, sent.id, MessageStatus.DELIVERED)
-            delay(1_200)
-            store.updateMessageStatus(chatId, sent.id, MessageStatus.READ)
+            advanceTicks(sent)
             simulateReply(text)
         }
+    }
+
+    /** Send an image picked from the gallery; ticks advance, no auto-reply. */
+    fun sendImage(mediaUri: String) {
+        val sent = store.sendImageMessage(chatId, mediaUri)
+        viewModelScope.launch { advanceTicks(sent) }
+    }
+
+    /** Send a recorded voice message; ticks advance, no auto-reply. */
+    fun sendVoice(durationSeconds: Int) {
+        val sent = store.sendVoiceMessage(chatId, durationSeconds)
+        viewModelScope.launch { advanceTicks(sent) }
+    }
+
+    private suspend fun advanceTicks(sent: Message) {
+        delay(400)
+        store.updateMessageStatus(chatId, sent.id, MessageStatus.SENT)
+        delay(700)
+        store.updateMessageStatus(chatId, sent.id, MessageStatus.DELIVERED)
+        delay(1_200)
+        store.updateMessageStatus(chatId, sent.id, MessageStatus.READ)
     }
 
     private suspend fun simulateReply(sentText: String) {
@@ -94,6 +109,14 @@ class ChatDetailViewModel(private val chatId: String) : ViewModel() {
     }
 
     fun toggleStar(messageId: String) = store.toggleMessageStar(chatId, messageId)
+    fun toggleReaction(messageId: String, emoji: String) =
+        store.toggleReaction(chatId, messageId, emoji)
+
+    fun forwardMessage(messageId: String, targetChatId: String) =
+        store.forwardMessage(chatId, messageId, targetChatId)
+
+    /** All chats, for the forward picker. */
+    fun allChatPreviews() = store.chatPreviews()
     fun deleteMessage(messageId: String) = store.deleteMessage(chatId, messageId)
     fun messageById(id: String): Message? = store.messageById(chatId, id)
     fun contactById(id: String): Contact? = store.contactById(id)

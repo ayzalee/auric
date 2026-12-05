@@ -55,7 +55,8 @@ Explicitly NOT done in Phase 1 (carried to later phases):
 - Media download (no `Download` on the Engine interface).
 - History sync / synchronization service (wired no-op).
 - Notifications (wired no-op).
-- No plugins ship; no chat UI; no HTTP send-message endpoint.
+- No plugins ship; no chat UI. (The HTTP send-message endpoint is
+  done — see Phase 2 above.)
 - Pair-code CLI subcommand (engine method exists).
 - Group read receipts lack a per-message sender.
 - Live pairing end-to-end untested (server reached
@@ -63,13 +64,21 @@ Explicitly NOT done in Phase 1 (carried to later phases):
 - `docker build` not verified (Docker not installed in the build VM).
 - Scheduled-message execution (table exists, nothing sends).
 
-## Phase 2 — Chat UI + media + sync (next)
+## Phase 2 — Chat UI + media + sync (in progress)
+
+Done 2026-12-05 — HTTP chat API (`internal/transport/http/api.go`,
+103 tests across 20 packages): `POST /api/v1/messages` backed by
+`messaging.Service` (persist-then-respond), `GET /api/v1/chats`,
+`GET /api/v1/chats/{id}/messages` (chronological),
+`POST /api/v1/chats/{id}/read`, `GET /api/v1/contacts`, with
+`limit`/`offset` pagination (default 50, cap 200) and the same Bearer
+auth as `/api/v1/status`. The Engine interface was not changed.
+
+Still to do:
 
 - React + TypeScript + Vite + Tailwind frontend in `frontend/`
   (currently a README only): chat list, chat view, message send,
   pairing page rendering the QR code from `/ws`.
-- HTTP send-message endpoint (`POST /api/v1/...`) backed by
-  `messaging.Service`.
 - Media download through the adapter: fetch, decrypt, verify
   (SHA-256/HMAC), store to disk, serve via HTTP. Add a `Download`
   method to the Engine interface (deliberately deferred in Phase 1).

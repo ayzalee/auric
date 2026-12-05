@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.auric.chat.data.ChatRepository
 import app.auric.chat.data.SampleData
+import app.auric.chat.data.StarredMessage
 import app.auric.chat.domain.model.CallLogEntry
 import app.auric.chat.domain.model.Contact
 import app.auric.chat.domain.model.StatusUpdate
@@ -14,6 +15,9 @@ import kotlinx.coroutines.flow.stateIn
 
 class UpdatesViewModel : ViewModel() {
     private val store = ChatRepository.store
+
+    /** All statuses, for the viewer queue. */
+    val allStatuses: StateFlow<List<StatusUpdate>> = store.statuses
 
     /** Recent (unviewed) statuses with their contacts. */
     val recent: StateFlow<List<Pair<StatusUpdate, Contact?>>> =
@@ -73,4 +77,14 @@ class ProfileViewModel : ViewModel() {
     val myProfile = store.myProfile
 
     fun save(name: String, about: String) = store.updateMyProfile(name, about)
+}
+
+/** Starred messages across all chats, newest first. */
+class StarredViewModel : ViewModel() {
+    private val store = ChatRepository.store
+
+    val starred: StateFlow<List<StarredMessage>> =
+        combine(store.chats, store.messagesByChat, store.contacts) { _, _, _ ->
+            store.starredMessages()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), store.starredMessages())
 }

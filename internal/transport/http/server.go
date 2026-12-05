@@ -63,6 +63,12 @@ type Server struct {
 	hub     *websocket.Hub
 	log     *slog.Logger
 
+	// sender / reader wire the Phase 2 chat API (see api.go). They
+	// are nil when no option / SetAPI call supplies them; the API
+	// handlers then answer 503 instead of the server failing to build.
+	sender MessageSender
+	reader StoreReader
+
 	startedAt time.Time
 	mux       *stdhttp.ServeMux
 	srv       *stdhttp.Server
@@ -84,7 +90,10 @@ type engineSnapshot struct {
 // engine or state machine is tolerated (status reports unknown /
 // disconnected, readyz reports not-ready) so the server stays usable
 // in tests and in degraded boots; bootstrap always passes real ones.
-func New(cfg config.Config, store Store, engine Engine, sm StateMachine, metrics *observability.Metrics, log *slog.Logger) *Server {
+// opts are applied before routes are registered; pass WithAPI to wire
+// the Phase 2 chat API. Existing callers passing no options are
+// unaffected.
+func New(cfg config.Config, store Store, engine Engine, sm StateMachine, metrics *observability.Metrics, log *slog.Logger, opts ...Option) *Server {
 	if metrics == nil {
 		metrics = observability.New()
 	}
@@ -101,6 +110,11 @@ func New(cfg config.Config, store Store, engine Engine, sm StateMachine, metrics
 		log:       log,
 		startedAt: time.Now().UTC(),
 		mux:       stdhttp.NewServeMux(),
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(s)
+		}
 	}
 	s.routes()
 	return s
@@ -135,6 +149,12 @@ func (s *Server) routes() {
 	s.mux.Handle("GET /healthz", global(stdhttp.HandlerFunc(s.handleHealthz)))
 	s.mux.Handle("GET /readyz", global(stdhttp.HandlerFunc(s.handleReadyz)))
 	s.mux.Handle("GET /api/v1/status", api(stdhttp.HandlerFunc(s.handleStatus)))
+	// Phase 2 chat API (handlers in api.go; 503 until WithAPI/SetAPI wires them).
+	s.mux.Handle("POST /api/v1/messages", api(stdhttp.HandlerFunc(s.handleSendMessage)))
+	s.mux.Handle("GET /api/v1/chats", api(stdhttp.HandlerFunc(s.handleListChats)))
+	s.mux.Handle("GET /api/v1/chats/{id}/messages", api(stdhttp.HandlerFunc(s.handleListChatMessages)))
+	s.mux.Handle("POST /api/v1/chats/{id}/read", api(stdhttp.HandlerFunc(s.handleMarkRead)))
+	s.mux.Handle("GET /api/v1/contacts", api(stdhttp.HandlerFunc(s.handleListContacts)))
 	s.mux.Handle("GET /metrics", global(s.metrics))
 	s.mux.Handle("GET /ws", global(stdhttp.HandlerFunc(s.handleWS)))
 	s.mux.Handle("GET /{$}", global(stdhttp.HandlerFunc(s.handleIndex)))
@@ -324,6 +344,12 @@ is up and what the WhatsApp session is doing.</p>
 <p><a href="/healthz">/healthz</a> &middot; <a href="/readyz">/readyz</a> &middot;
 <a href="/api/v1/status">/api/v1/status</a> &middot; <a href="/metrics">/metrics</a> &middot;
 WebSocket: <code>/ws</code></p>
+<p>Phase 2 chat API (Bearer auth when configured; see README for
+examples): <code>POST /api/v1/messages</code> &middot;
+<code>GET /api/v1/chats</code> &middot;
+<code>GET /api/v1/chats/{id}/messages</code> &middot;
+<code>POST /api/v1/chats/{id}/read</code> &middot;
+<code>GET /api/v1/contacts</code></p>
 </body>
 </html>
 `,

@@ -1,6 +1,6 @@
 # Get the Auric Android APK — install and use the app
 
-Auric Android v0.1.0 — package `app.auric.chat`, Kotlin + Jetpack Compose.
+Auric Android v0.2.0 — package `app.auric.chat`, Kotlin + Jetpack Compose.
 This folder is the complete source: 21 Kotlin files, resources, Gradle
 files, README, ROADMAP, and the GitHub Actions workflow below.
 
@@ -54,7 +54,7 @@ Command-line equivalent, from this folder: `./gradlew assembleDebug`.
    only runs workflows from the repo root.
 2. Push to `main`. In the repo, open the **Actions** tab → the
    “Build Auric Android APK” run → download the
-   `auric-v0.1.0-debug-apk` artifact (kept 30 days). It is a zip
+   `auric-v0.2.0-debug-apk` artifact (kept 30 days). It is a zip
    containing `app-debug.apk`.
 3. Or trigger it manually: Actions tab → “Build Auric Android APK” →
    **Run workflow**.

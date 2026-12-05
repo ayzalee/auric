@@ -176,13 +176,13 @@ fun SettingsScreen(
                 )
                 SettingsRow(
                     title = "About Auric",
-                    subtitle = "Version 0.1.0 · Sample build",
+                    subtitle = "Version 0.2.0 · Sample build",
                     icon = Icons.Filled.Info,
                     onClick = {
                         infoDialog = "About Auric" to
-                            "Auric 0.1.0 — sample build.\n\n" +
+                            "Auric 0.2.0 — sample build.\n\n" +
                             "Chats, statuses and the call log run on fictional sample " +
-                            "data stored only in memory. Live WhatsApp sync, real " +
+                            "data stored locally with Room. Live WhatsApp sync, real " +
                             "calls and media need the Go backend (see README)."
                     },
                 )

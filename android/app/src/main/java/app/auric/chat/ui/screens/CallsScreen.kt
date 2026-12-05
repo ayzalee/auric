@@ -1,42 +1,61 @@
 package app.auric.chat.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.auric.chat.data.formatDuration
 import app.auric.chat.domain.model.Contact
 import app.auric.chat.presentation.CallFilter
 import app.auric.chat.presentation.CallsViewModel
 import app.auric.chat.ui.components.Avatar
 import app.auric.chat.ui.components.CallListItem
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,8 +63,7 @@ fun CallsScreen(viewModel: CallsViewModel = viewModel()) {
     val calls by viewModel.calls.collectAsState()
     val filter by viewModel.filter.collectAsState()
     var showNewCall by remember { mutableStateOf(false) }
-    var showCallInfo by remember { mutableStateOf(false) }
-    var pickedContact by remember { mutableStateOf<Contact?>(null) }
+    var activeCall by remember { mutableStateOf<ActiveCall?>(null) }
 
     Scaffold(
         topBar = {
@@ -100,8 +118,8 @@ fun CallsScreen(viewModel: CallsViewModel = viewModel()) {
                         CallListItem(
                             entry = entry,
                             contact = contact ?: Contact(entry.contactId, "Unknown", ""),
-                            onCallClick = { pickedContact = contact; showCallInfo = true },
-                            onVideoClick = { pickedContact = contact; showCallInfo = true },
+                            onCallClick = { activeCall = ActiveCall(contact, isVideo = false) },
+                            onVideoClick = { activeCall = ActiveCall(contact, isVideo = true) },
                         )
                     }
                 }
@@ -119,6 +137,10 @@ fun CallsScreen(viewModel: CallsViewModel = viewModel()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable {
+                                    showNewCall = false
+                                    activeCall = ActiveCall(contact, isVideo = false)
+                                }
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -135,13 +157,125 @@ fun CallsScreen(viewModel: CallsViewModel = viewModel()) {
         )
     }
 
-    if (showCallInfo) {
-        NotImplementedDialog(
-            title = "Calls aren't connected yet",
-            text = (pickedContact?.name?.let { "Calling $it isn't possible yet. " } ?: "") +
-                "Voice and video calls need the live WhatsApp connection from the " +
-                "Go backend. This call log is simulated sample data.",
-            onDismiss = { showCallInfo = false; pickedContact = null },
-        )
+    activeCall?.let { call ->
+        InCallOverlay(call = call, onEnd = { activeCall = null })
+    }
+}
+
+/** A call in progress (simulated UI — no audio is transmitted yet). */
+private data class ActiveCall(val contact: Contact?, val isVideo: Boolean)
+
+/**
+ * Full-screen in-call overlay: live timer, mute and speaker toggles, end
+ * call. The timer is real; the audio path is not connected yet, which the
+ * overlay says plainly.
+ */
+@Composable
+private fun InCallOverlay(call: ActiveCall, onEnd: () -> Unit) {
+    var seconds by remember { mutableIntStateOf(0) }
+    var muted by remember { mutableStateOf(false) }
+    var speaker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(call) {
+        while (true) {
+            delay(1_000)
+            seconds++
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0B6B5E), Color(0xFF083F38), Color(0xFF121110)),
+                ),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(24.dp),
+        ) {
+            if (call.contact != null) {
+                Avatar(contact = call.contact, size = 120.dp)
+            }
+            Text(
+                call.contact?.name ?: "Unknown",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            Text(
+                formatDuration(seconds),
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White.copy(alpha = 0.9f),
+            )
+            Text(
+                (if (call.isVideo) "Video call" else "Voice call") +
+                    " · simulated — no audio is transmitted yet",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.7f),
+            )
+            Spacer(Modifier.height(24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(
+                        onClick = { muted = !muted },
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f)),
+                    ) {
+                        Icon(
+                            if (muted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                            contentDescription = if (muted) "Unmute" else "Mute",
+                            tint = Color.White,
+                        )
+                    }
+                    Text(
+                        if (muted) "Muted" else "Mute",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(
+                        onClick = { speaker = !speaker },
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f)),
+                    ) {
+                        Icon(
+                            if (speaker) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
+                            contentDescription = if (speaker) "Speaker on" else "Speaker off",
+                            tint = Color.White,
+                        )
+                    }
+                    Text(
+                        "Speaker",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            IconButton(
+                onClick = onEnd,
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.error),
+            ) {
+                Icon(
+                    Icons.Filled.CallEnd,
+                    contentDescription = "End call",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
     }
 }

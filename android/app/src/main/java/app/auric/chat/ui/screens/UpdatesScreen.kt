@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import app.auric.chat.presentation.UpdatesViewModel
 import app.auric.chat.ui.components.Avatar
 import app.auric.chat.ui.components.StatusRing
 import app.auric.chat.ui.formatChatTime
+import app.auric.chat.ui.motion.AuricMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -283,8 +285,10 @@ private fun StatusRow(
 }
 
 /**
- * Full-screen status viewer. A 5-second progress bar plays, then the status
- * is marked viewed and the viewer closes. Tap anywhere to dismiss early.
+ * Full-screen status viewer. Plays the tapped status, then advances through
+ * the rest of that contact's statuses, one 5-second page each, with a
+ * segmented progress bar. Each page is marked viewed as it finishes; tap
+ * anywhere to dismiss early.
  */
 @Composable
 fun StatusViewerScreen(
@@ -292,16 +296,35 @@ fun StatusViewerScreen(
     viewModel: UpdatesViewModel = viewModel(),
     onDone: () -> Unit,
 ) {
-    val status = viewModel.statusById(statusId)
+    val allStatuses by viewModel.allStatuses.collectAsState()
+
+    // Queue: this contact's statuses from the tapped one onwards.
+    val queue = remember(allStatuses, statusId) {
+        val start = allStatuses.firstOrNull { it.id == statusId }
+            ?: return@remember emptyList()
+        val ordered = allStatuses
+            .filter { it.contactId == start.contactId }
+            .sortedBy { it.timestampMillis }
+        ordered.drop(ordered.indexOfFirst { it.id == statusId })
+    }
+    var index by remember(statusId) { mutableIntStateOf(0) }
+    val status = queue.getOrNull(index)
     val contact = status?.let { viewModel.contactById(it.contactId) }
     val (start, end) = avatarGradient(status?.hue ?: 170f)
     val progress = remember { Animatable(0f) }
 
-    LaunchedEffect(statusId) {
-        progress.animateTo(1f, animationSpec = tween(5_000))
-        if (status != null) viewModel.markViewed(status.id)
-        onDone()
+    LaunchedEffect(status?.id) {
+        if (status == null) {
+            onDone()
+            return@LaunchedEffect
+        }
+        progress.snapTo(0f)
+        progress.animateTo(1f, animationSpec = tween(AuricMotion.STATUS_PAGE_MS))
+        viewModel.markViewed(status.id)
+        if (index >= queue.lastIndex) onDone() else index++
     }
+
+    if (status == null) return
 
     Box(
         modifier = Modifier
@@ -327,7 +350,7 @@ fun StatusViewerScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            status?.let { formatChatTime(it.timestampMillis) } ?: "",
+                            formatChatTime(status.timestampMillis),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.85f),
                         )
@@ -337,27 +360,34 @@ fun StatusViewerScreen(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                // Plain progress bar (Box-based) instead of LinearProgressIndicator:
-                // avoids depending on which progress overload a given Material 3
-                // version exposes.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.35f)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress.value)
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(Color.White),
-                    )
+                // Segmented progress: one segment per status in the queue.
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    queue.forEachIndexed { i, _ ->
+                        val fill = when {
+                            i < index -> 1f
+                            i == index -> progress.value
+                            else -> 0f
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.35f)),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fill)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                            )
+                        }
+                    }
                 }
             }
             Text(
-                status?.caption ?: "Status not found",
+                status.caption,
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,

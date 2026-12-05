@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"auric/internal/config"
+	"auric/internal/domain/contact"
 	"auric/internal/domain/session"
 	"auric/internal/infrastructure/database"
 	"auric/internal/infrastructure/whatsapp"
@@ -203,8 +204,12 @@ func (a *App) Start(ctx context.Context) error {
 	a.processor = events.New(eventQueueSize, perChatQueueSize, handler, a.log)
 	a.processor.Start(appCtx)
 
-	// HTTP + WebSocket server.
-	a.server = transporthttp.New(a.cfg, store, a.engine, a.sm, a.metrics, a.log)
+	// HTTP + WebSocket server, with the Phase 2 chat API wired in:
+	// messaging.Service is the MessageSender, and the store adapter
+	// below is the StoreReader (it converts database.Chat to the
+	// API's Chat shape so the http package never imports database).
+	a.server = transporthttp.New(a.cfg, store, a.engine, a.sm, a.metrics, a.log,
+		transporthttp.WithAPI(a.messaging, &storeReaderAdapter{store: store}))
 
 	// Engine events: persist (via the processor, which is the ACK
 	// path), update metrics, and broadcast to WebSocket clients. The
@@ -261,6 +266,39 @@ func (a *App) Start(ctx context.Context) error {
 	a.started = true
 	a.mu.Unlock()
 	return nil
+}
+
+// storeReaderAdapter adapts *database.Store to the http package's
+// StoreReader interface. It lives here (not in http) precisely so
+// http never imports the database package; the conversion from
+// database.Chat to transporthttp.Chat is a mechanical field copy.
+type storeReaderAdapter struct {
+	store *database.Store
+}
+
+func (a *storeReaderAdapter) ListChats(ctx context.Context, limit, offset int) ([]transporthttp.Chat, error) {
+	chats, err := a.store.ListChats(ctx, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]transporthttp.Chat, 0, len(chats))
+	for _, ch := range chats {
+		out = append(out, transporthttp.Chat{
+			ID:            ch.ID,
+			JID:           ch.JID,
+			Type:          ch.Type,
+			Name:          ch.Name,
+			LastMessageID: ch.LastMessageID,
+			UnreadCount:   ch.UnreadCount,
+			CreatedAt:     ch.CreatedAt,
+			UpdatedAt:     ch.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+func (a *storeReaderAdapter) ListContacts(ctx context.Context, limit, offset int) ([]contact.Contact, error) {
+	return a.store.ListContacts(ctx, limit, offset)
 }
 
 // convertEvent translates a whatsapp.Event to the processor's

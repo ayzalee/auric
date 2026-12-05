@@ -9,6 +9,7 @@ object AuricRoutes {
     const val SETTINGS = "settings"
     const val PROFILE = "profile"
     const val STATUS_VIEWER = "status/{statusId}"
+    const val STARRED = "starred"
 
     fun chatDetail(chatId: String): String = "chat/$chatId"
     fun statusViewer(statusId: String): String = "status/$statusId"

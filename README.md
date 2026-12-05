@@ -164,11 +164,31 @@ All settings are `AURIC_*` environment variables (see
 | `GET /healthz` | `200 {"status":"ok"}` — no auth, no dependencies |
 | `GET /readyz` | `200` only when the DB answers a ping and engine state is known; `503` otherwise |
 | `GET /api/v1/status` | Connection state, logged-in flag, uptime (Bearer auth when configured) |
+| `POST /api/v1/messages` | Send a text message: `{"to":"123@s.whatsapp.net","body":"hi"}` → `201` with the sent message; `400` on empty body / bad JID, `502` when the engine send fails, `503` when messaging is unavailable |
+| `GET /api/v1/chats?limit&offset` | List chats, most recently updated first |
+| `GET /api/v1/chats/{id}/messages?limit&offset` | Messages for a chat, chronological (oldest first); `{id}` is the chat JID |
+| `POST /api/v1/chats/{id}/read` | Mark read: `{"ids":["<protocol-id>", ...]}` → `200`; `400` when `ids` is empty |
+| `GET /api/v1/contacts?limit&offset` | List contacts, ordered by JID |
 | `GET /metrics` | Plain-text counters, one `name value` line each (messages received/sent, events processed/failed, reconnects). Not Prometheus format. |
 | `GET /ws` | WebSocket upgrade (Bearer auth when configured). Events are broadcast as JSON `{"type": ..., "data": {...}, "at": ...}`. Per-client send buffer is 256; slow clients are disconnected, never blocking the hub. |
 | `GET /` | Tiny Phase 1 status page (HTML). **Not a chat UI.** |
 
-There is no HTTP send-message endpoint in Phase 1.
+List endpoints paginate with `limit` (default 50, capped at 200) and
+`offset` (default 0); non-integer values, `limit < 1` and `offset < 0`
+are `400`. List responses are `{"<items>": [...], "limit": 50,
+"offset": 0, "count": n}`; the sent-message response is the message
+object itself, with snake_case fields (`protocol_id`, `chat_id`,
+`is_from_me`, …). All `/api/v1/*` routes use Bearer auth when
+`AURIC_AUTH_TOKEN` is set (`401` without it).
+
+```sh
+curl -X POST localhost:8080/api/v1/messages \
+  -H "Authorization: Bearer $AURIC_AUTH_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"to":"123@s.whatsapp.net","body":"hello from Auric"}'
+curl localhost:8080/api/v1/chats?limit=20 \
+  -H "Authorization: Bearer $AURIC_AUTH_TOKEN"
+```
 
 ## What IS implemented (Phase 1)
 
@@ -194,13 +214,18 @@ There is no HTTP send-message endpoint in Phase 1.
   settings, accounts, sessions, scheduled messages, plugin metadata.
 - HTTP + WebSocket server, middleware (logging, panic recovery,
   1 MB max-bytes on API routes, Bearer auth when configured).
+- Phase 2 chat API: `POST /api/v1/messages` (send, via
+  `messaging.Service`, persist-then-respond), `GET /api/v1/chats`,
+  `GET /api/v1/chats/{id}/messages`, `POST /api/v1/chats/{id}/read`,
+  `GET /api/v1/contacts`, with `limit`/`offset` pagination
+  (default 50, cap 200).
 - Services: messaging (send/persist/mark-read/list), contacts,
   groups, media metadata. Plugin registry, scheduler (one job: a
   5-minute session-health log), token-auth helper, plain-text
   metrics.
 - CLI: `status`, `pair`, `logout`, `migrate`; `cmd/migrate` applies
   migrations and exits.
-- Tests: 92 tests across 20 packages, `go test ./...` and
+- Tests: 103 tests across 20 packages, `go test ./...` and
   `go test -race ./...` pass in a clean environment.
 
 ## What is NOT implemented yet
@@ -218,9 +243,6 @@ Honest list — none of these are stubbed to look done:
   nothing.
 - **Plugins.** The registry works, but no plugins ship.
 - **Chat UI.** No React app, no chat pages. Only the status page.
-- **HTTP send-message endpoint.** Sending works only through the
-  Go `messaging.Service` / engine; there is no `POST /api/v1/...`
-  send route.
 - **Pair-code CLI.** `PairWithCode` exists in the engine; there is no
   `auric pair --code <phone>` subcommand yet.
 - **Group read receipts.** `MarkRead` carries no per-message sender,

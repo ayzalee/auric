@@ -6,7 +6,7 @@ enum class MessageStatus {
 }
 
 enum class MessageKind {
-    TEXT, IMAGE, AUDIO
+    TEXT, IMAGE, AUDIO, VOICE
 }
 
 /** A person or group participant. All sample data is fictional. */
@@ -42,6 +42,12 @@ data class Message(
     val kind: MessageKind = MessageKind.TEXT,
     val replyToId: String? = null,
     val isStarred: Boolean = false,
+    /** Emoji reaction on this message, e.g. "❤️", or null when none. */
+    val reaction: String? = null,
+    /** Local content URI for an image message (from the system picker). */
+    val mediaUri: String? = null,
+    /** Length of a voice message in seconds; 0 for other kinds. */
+    val durationSeconds: Int = 0,
 )
 
 data class StatusUpdate(

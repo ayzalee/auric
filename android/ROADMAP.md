@@ -10,14 +10,20 @@
 - Original teal + gold light/dark theme, gradient initial avatars.
 - JVM unit tests for the store and chat-list filter.
 
-## Next: Room persistence
+## 0.2.0 — Premium local build (this build, Dec 2026) ✅
 
-- Room database mirroring the backend's app tables (chats, messages with
-  `UNIQUE(chat_id, protocol_id)` dedup, contacts, receipts, statuses).
-- Replace `InMemoryChatStore` with a Room-backed repository behind the same
-  API; keep `SampleData` only as a first-run seed behind a debug flag.
-- Persist settings with DataStore (theme, notifications, read receipts).
-- Migration strategy from the start (no destructive fallback in release).
+- Room persistence (v1 database: chats, messages, contacts, statuses, calls,
+  profile) with restore-on-start and debounced save; DataStore settings.
+- Message reactions, starred-messages screen, forward to another chat,
+  in-chat search, image messages via the gallery (Coil), hold-to-record
+  voice messages with waveform + simulated playback.
+- Group creation from the new-chat picker / Chats menu.
+- Premium motion: springy bottom-nav indicator, animated list rows,
+  fade+slide message entry, segmented status-viewer progress that advances
+  through a contact's statuses, in-call overlay with live timer + mute /
+  speaker toggles.
+- Version bump to 0.2.0 (versionCode 2); APK workflow artifact renamed to
+  `auric-v0.2.0-debug-apk`.
 
 ## Next: Go-backend integration
 
@@ -34,19 +40,20 @@
 
 - Media download/upload through backend media endpoints (to be specified;
   not in backend Phase 1).
-- Image/audio message rendering and voice-message playback.
-- Real voice/video calls (WebRTC path) — currently a simulated log only.
+- Real voice-message audio capture/playback; image messages backed by real
+  media instead of local gallery URIs.
+- Real voice/video calls (WebRTC path) — currently a simulated log and
+  overlay only.
 
 ## Later
 
-- Groups (create, manage, admin), broadcast lists, starred-messages view.
-- Per-chat media / links / docs search, message search across chats.
+- Broadcast lists, per-chat media / links / docs search, message search
+  across chats.
 - Push notifications with reply / mark-read actions.
 - Chat backup/restore to a user-kept file, chat lock, polls, location
   sharing, contact cards.
 - Tablet / foldable two-pane layout.
-- Starred messages, per-chat wallpaper, message reactions and edits
-  (backend support permitting).
+- Per-chat wallpaper, message edits (backend support permitting).
 
 ## Explicitly out of scope
 

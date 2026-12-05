@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
@@ -39,12 +41,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -65,6 +74,10 @@ import app.auric.chat.domain.model.MessageStatus
 import app.auric.chat.ui.formatChatTime
 import app.auric.chat.ui.formatMessageTime
 import app.auric.chat.ui.theme.LocalAuricExtras
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.sin
 
 // ---------------------------------------------------------------------------
 // Avatar
@@ -259,7 +272,7 @@ private fun lastMessagePreview(message: Message): String {
     return when (message.kind) {
         MessageKind.TEXT -> prefix + message.body
         MessageKind.IMAGE -> prefix + "📷 Photo"
-        MessageKind.AUDIO -> prefix + "🎙 Voice message"
+        MessageKind.AUDIO, MessageKind.VOICE -> prefix + "🎙 Voice message"
     }
 }
 
@@ -484,15 +497,40 @@ fun MessageBubble(
                     message.body,
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                MessageKind.IMAGE -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Image, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Photo — media preview not yet available", style = MaterialTheme.typography.bodyMedium)
+                MessageKind.IMAGE -> {
+                    if (message.mediaUri != null) {
+                        AsyncImage(
+                            model = message.mediaUri,
+                            contentDescription = "Photo message",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                        if (message.body.isNotBlank() && message.body != "Photo") {
+                            Spacer(Modifier.size(6.dp))
+                            Text(message.body, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Image, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Photo — media preview not yet available", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
-                MessageKind.AUDIO -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Voice message — playback not yet available", style = MaterialTheme.typography.bodyMedium)
+                MessageKind.AUDIO, MessageKind.VOICE -> VoiceMessageContent(message)
+            }
+            if (message.reaction != null) {
+                Spacer(Modifier.size(4.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(message.reaction, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             Row(
@@ -537,6 +575,103 @@ fun MessageBubble(
                     }
                 }
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Voice message
+// ---------------------------------------------------------------------------
+
+/**
+ * Voice bubble: play/pause, an animated waveform that fills as it plays,
+ * and the duration. Playback is simulated locally (no audio is recorded or
+ * played yet — real audio arrives with the backend media path); the timer
+ * and progress are real and driven by [Message.durationSeconds].
+ */
+@Composable
+fun VoiceMessageContent(message: Message) {
+    var playing by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    val totalSeconds = message.durationSeconds.coerceAtLeast(1)
+
+    LaunchedEffect(playing) {
+        while (playing && progress < 1f) {
+            delay(100)
+            progress = (progress + 0.1f / totalSeconds).coerceAtMost(1f)
+        }
+        if (progress >= 1f) {
+            playing = false
+            progress = 0f
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(
+            onClick = { playing = !playing },
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        ) {
+            Icon(
+                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (playing) "Pause voice message" else "Play voice message",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        VoiceWaveform(
+            progress = progress,
+            playing = playing,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            formatDuration(totalSeconds),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Deterministic waveform bars; played bars use the primary colour. */
+@Composable
+fun VoiceWaveform(
+    progress: Float,
+    playing: Boolean,
+    modifier: Modifier = Modifier,
+    barCount: Int = 28,
+) {
+    // A gentle idle shimmer while playing; static otherwise.
+    var phase by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(120)
+            phase += 0.6f
+        }
+    }
+    Row(
+        modifier = modifier.height(28.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (i in 0 until barCount) {
+            val base = 0.35f + 0.65f * abs(sin(i * 0.9f))
+            val shimmer = if (playing) 0.25f * sin(i * 0.7f + phase) else 0f
+            val fraction = (base + shimmer).coerceIn(0.15f, 1f)
+            val played = i.toFloat() / barCount <= progress
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height((28 * fraction).dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(
+                        if (played) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    ),
+            )
         }
     }
 }

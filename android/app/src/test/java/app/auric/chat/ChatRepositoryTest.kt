@@ -102,4 +102,77 @@ class ChatRepositoryTest {
         s.receiveMessage(chatId, "c-priya", "Ping!")
         assertEquals(before + 1, s.chatById(chatId)?.unreadCount)
     }
+
+    @Test
+    fun `toggleReaction sets and clears a reaction`() {
+        val s = store()
+        s.toggleReaction("chat-amara", "m-a1", "❤️")
+        assertEquals("❤️", s.messageById("chat-amara", "m-a1")?.reaction)
+        s.toggleReaction("chat-amara", "m-a1", "❤️")
+        assertEquals(null, s.messageById("chat-amara", "m-a1")?.reaction)
+        s.toggleReaction("chat-amara", "m-a1", "👍")
+        assertEquals("👍", s.messageById("chat-amara", "m-a1")?.reaction)
+    }
+
+    @Test
+    fun `forwardMessage copies the message into the target chat`() {
+        val s = store()
+        val before = s.messages("chat-jonas").size
+        val copy = s.forwardMessage("chat-amara", "m-a1", "chat-jonas")
+        assertNotNull(copy)
+        assertEquals("chat-jonas", copy?.chatId)
+        assertTrue(copy?.isFromMe ?: false)
+        assertEquals("Morning! Did you see the new Auric mockups?", copy?.body)
+        assertEquals(before + 1, s.messages("chat-jonas").size)
+        assertEquals(null, s.forwardMessage("chat-amara", "no-such-message", "chat-jonas"))
+    }
+
+    @Test
+    fun `sendImageMessage and sendVoiceMessage carry media fields`() {
+        val s = store()
+        val image = s.sendImageMessage("chat-amara", "content://media/123")
+        assertEquals(app.auric.chat.domain.model.MessageKind.IMAGE, image.kind)
+        assertEquals("content://media/123", image.mediaUri)
+        val voice = s.sendVoiceMessage("chat-amara", 7)
+        assertEquals(app.auric.chat.domain.model.MessageKind.VOICE, voice.kind)
+        assertEquals(7, voice.durationSeconds)
+    }
+
+    @Test
+    fun `createGroup makes a group chat with its members named`() {
+        val s = store()
+        val chatId = s.createGroup("Trail Crew", listOf("c-jonas", "c-layla"))
+        val chat = s.chatById(chatId)
+        assertNotNull(chat)
+        assertTrue(chat?.isGroup ?: false)
+        assertEquals("Trail Crew", s.contactById(chat?.contactId ?: "")?.name)
+        assertTrue(s.messages(chatId).isEmpty())
+    }
+
+    @Test
+    fun `starredMessages lists starred across chats newest first`() {
+        val s = store()
+        assertTrue(s.starredMessages().isEmpty())
+        s.toggleMessageStar("chat-amara", "m-a1")
+        s.toggleMessageStar("chat-jonas", "m-j1")
+        val starred = s.starredMessages()
+        assertEquals(2, starred.size)
+        // Jonas's message is newer than Amara's, so it sorts first.
+        assertEquals("m-j1", starred[0].message.id)
+        assertEquals("chat-jonas", starred[0].chat.id)
+        assertEquals("Jonas Weber", starred[0].contact?.name)
+    }
+
+    @Test
+    fun `restore replaces the whole store contents`() {
+        val s = store()
+        val contacts = s.contacts.value
+        val chats = s.chats.value.filter { it.id == "chat-amara" }
+        val messages = mapOf("chat-amara" to s.messages("chat-amara"))
+        s.restore(contacts, chats, messages, s.statuses.value, s.calls.value, s.myProfile.value)
+        assertEquals(1, s.chats.value.size)
+        assertEquals("chat-amara", s.chats.value[0].id)
+        assertEquals(6, s.messages("chat-amara").size)
+        assertTrue(s.messages("chat-jonas").isEmpty())
+    }
 }
