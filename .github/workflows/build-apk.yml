@@ -1,0 +1,58 @@
+# Build Auric Android APK (GitHub Actions)
+#
+# Placement: this file is written for the ayzalee/auric repository layout,
+# where the Android project lives in the `android/` subfolder and the Go
+# backend lives at the repo root. Copy it to `.github/workflows/build-apk.yml`
+# at the REPO ROOT before pushing (a workflow inside `android/.github/` is
+# not picked up by GitHub Actions). If you push `android/` as its own repo
+# instead, place this file at that repo's `.github/workflows/` and remove
+# the `working-directory: android` lines and the `android/` path prefixes.
+#
+# What it does: on every push to main that touches android/, and on manual
+# dispatch, it builds the debug APK on a GitHub-hosted runner (where Gradle
+# and Maven Central work) and uploads `app-debug.apk` as a downloadable
+# artifact (kept 30 days). No signing is needed for a debug APK; install it
+# directly on a phone.
+#
+# Why this exists: the Muse sandbox cannot run Gradle at all — the Gradle
+# daemon IPC fails there even in an empty directory, even with --no-daemon
+# (reproduced 2026-12-05) — and its egress proxy returns a stub AAR for
+# androidx.compose.material3. Building on GitHub Actions (or in Android
+# Studio on your own machine, see BUILD-APK.md) avoids both blockers.
+
+name: Build Auric Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: auric-v0.1.0-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

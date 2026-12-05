@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Compose theme (ui/theme) owns all colours. This XML theme only
+         provides the window chrome for the single Activity. -->
+    <style name="Theme.Auric" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
