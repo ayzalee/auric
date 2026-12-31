@@ -279,7 +279,7 @@ func init() {
 func updateRepo() string {
 	repo := os.Getenv("UPDATE_REPO")
 	if repo == "" {
-		repo = "azvg/auric"
+		repo = "ayzalee/auric"
 	}
 	return repo
 }
