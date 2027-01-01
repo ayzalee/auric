@@ -226,7 +226,7 @@ func Dispatch(client *whatsmeow.Client, evt *events.Message) {
 	}
 	mode := BotSettings.GetMode()
 
-	if mode == ModePrivate && !isSudo {
+	if mode == ModePrivate && !isSudo && !strings.EqualFold(cmd.Pattern, "pair") {
 		return
 	}
 
