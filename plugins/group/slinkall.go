@@ -1,13 +1,14 @@
 package group
 
 import (
-	"auric/plugins/core"
 	"context"
 	"database/sql"
 	"errors"
 	"regexp"
 	"strings"
 	"sync"
+
+	"auric/plugins/core"
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
@@ -83,7 +84,7 @@ func init() {
 	core.RegisterModerationHook(slinkallHook)
 }
 
-func slinkallCmd(ctx *core.Context) {
+func slinkallCmd(ctx *core.Context) error {
 	groupJID := ctx.Event.Info.Chat.String()
 	arg := ""
 	if len(ctx.Args) > 0 {
@@ -92,24 +93,22 @@ func slinkallCmd(ctx *core.Context) {
 	switch arg {
 	case "on":
 		if err := slinkallSetEnabled(groupJID, true); err != nil {
-			ctx.Reply("Failed to enable slinkall.")
-			return
+			return ctx.Reply("Failed to enable slinkall.")
 		}
-		ctx.Reply("*Slinkall:* on - all links will be deleted, including from admins. This group's own invite link is exempt.")
+		return ctx.Reply("*Slinkall:* on - all links will be deleted, including from admins. This group's own invite link is exempt.")
 	case "off":
 		if err := slinkallSetEnabled(groupJID, false); err != nil {
-			ctx.Reply("Failed to disable slinkall.")
-			return
+			return ctx.Reply("Failed to disable slinkall.")
 		}
-		ctx.Reply("*Slinkall:* off")
+		return ctx.Reply("*Slinkall:* off")
 	case "":
 		state := "off"
 		if slinkallEnabled(groupJID) {
 			state = "on"
 		}
-		ctx.Reply("*Slinkall:* " + state + "\nUsage: .slinkall on|off")
+		return ctx.Reply("*Slinkall:* " + state + "\nUsage: .slinkall on|off")
 	default:
-		ctx.Reply("Usage: .slinkall on|off")
+		return ctx.Reply("Usage: .slinkall on|off")
 	}
 }
 
@@ -139,7 +138,7 @@ func slinkallHook(client *whatsmeow.Client, evt *events.Message) {
 	if evt.Info.IsFromMe || !evt.Info.IsGroup {
 		return
 	}
-	text := core.ExtractText(evt.Message)
+	text := core.ExtractText(evt)
 	if text == "" || !slinkallLinkRegex.MatchString(text) {
 		return
 	}
