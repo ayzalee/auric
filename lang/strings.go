@@ -457,7 +457,6 @@ type Strings struct {
 	JoinOK                 string
 	UpdateNoSource         string
 	UpdateHerokuSetup      string
-	UpdateHerokuStarted    string
 	UpdateChecking         string
 	UpdateCheckFail        string
 	UpdateUpToDate         string
@@ -476,8 +475,6 @@ type Strings struct {
 	UpdatePullDone         string
 	UpdateBuilding         string
 	UpdateBuildFailed      string
-	UpdateBuildDone        string
-	UpdateBinaryReplaced   string
 	UpdateExeFailed        string
 	UpdateStartingLabel    string
 
@@ -514,16 +511,6 @@ type Strings struct {
 	ShortFailed    string
 	ShortResult    string
 
-	BudgetBadAmount    string
-	BudgetIncomeAdded  string
-	BudgetExpenseAdded string
-	BudgetSummary      string
-	BudgetEmpty        string
-	BudgetBadMonth     string
-	BudgetDelUsage     string
-	BudgetDeleted      string
-	BudgetDelNotFound  string
-
 	CustomCmdUsage     string
 	CustomCmdBadName   string
 	CustomCmdShadow    string
@@ -546,10 +533,6 @@ type Strings struct {
 	FancyInvalid           string
 	ReactUsage             string
 	NotifyUsage            string
-	CookieUsage            string
-	CookieNone             string
-	CookieChecking         string
-	CookieResult           string
 	NotifyInvalid          string
 	NotifyFailed           string
 	ReactFailed            string
@@ -573,27 +556,7 @@ type Strings struct {
 	ScStatusListEmpty      string
 	ScStatusDeleted        string
 	ScStatusNotFound       string
-	ScheduleUsage          string
 	TooFarAhead            string
-	ScheduleTooLong        string
-	ScheduleSet            string
-	ScheduleEmpty          string
-	DelScheduleUsage       string
-	ScheduleNotFound       string
-	ScheduleDeleted        string
-	MuteAtUsageEmpty       string
-	MuteScheduleHeader     string
-	MuteAtRemoved          string
-	MuteAtUsage            string
-	MuteAtSet              string
-	UnmuteAtUsageEmpty     string
-	UnmuteAtRemoved        string
-	UnmuteAtUsage          string
-	UnmuteAtSet            string
-	MuteAtMuteLine         string
-	MuteAtUnmuteLine       string
-	ScheduleMuted          string
-	ScheduleUnmuted        string
 	RunUsage               string
 	RunDone                string
 	RebootStarting         string
@@ -673,7 +636,6 @@ type Strings struct {
 	LyricVideoFailed       string
 	OnlyUsage              string
 	SprRunning             string
-	SprDone                string
 	SprFailed              string
 	SprDefault             string
 	OnlyDefault            string

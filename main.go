@@ -18,12 +18,12 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"auric/plugins/core"
-	"auric/plugins/group"
 	"auric/plugins/owner"
 
 	_ "auric/plugins/download"
 	_ "auric/plugins/ext"
 	_ "auric/plugins/games"
+	_ "auric/plugins/group"
 	_ "auric/plugins/media"
 	_ "auric/plugins/misc"
 	_ "auric/plugins/search"
@@ -428,7 +428,6 @@ func initAfterLogin(client *whatsmeow.Client, container *sqlstore.Container, dia
 	if err := core.InitSettings(OwnerPhone); err != nil {
 		panic(fmt.Errorf("settings load: %w", err))
 	}
-	group.StartSchedulers()
 	core.BootstrapOwnerSudoers()
 	core.ApplyEnvDefaults()
 
