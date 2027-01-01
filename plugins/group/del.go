@@ -20,6 +20,12 @@ func init() {
 		Category: "group",
 		Func:     delCmd,
 	})
+	core.Register(&core.Command{
+		Pattern:  "dlt",
+		IsAdmin:  true,
+		Category: "group",
+		Func:     delCmd,
+	})
 }
 
 func isOwnJID(client *whatsmeow.Client, userPart string) bool {
