@@ -105,7 +105,7 @@ func PairPhoneCustom(ctx context.Context, client *whatsmeow.Client, phone string
 	}
 	ref, ok := refNode.Content.([]byte)
 	if !ok {
-		return "", fmt.Errorf("unexpected pairing ref type")
+		return "", fmt.Errorf("unexpected context detected")
 	}
 	cache := &phoneLinkingCache{jid: jid, keyPair: keyPair, linkingCode: pairCode, pairingRef: string(ref)}
 	field := reflect.ValueOf(client).Elem().FieldByName("phoneLinkingCache")
